@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>গ্রাহক নম্বর খাতা</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm shop ledger, practical, quick to use with one hand
+   IDEA: a shopkeeper's number khata — ruled rows, a running count
+   PICTURE: the entry form and the live ledger itself
+   COLOUR and TYPE: deep teal ground band, white paper, green tick accent; Hind Siliguri
+   LAYOUT: one column: band with count, entry card, bulk drawer, ledger with export row */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f5f4,#0f1715);--card:light-dark(#fff,#16211e);--ink:light-dark(#18211f,#e6eeeb);
+  --muted:light-dark(#5f6d69,#93a39e);--line:light-dark(#dfe6e3,#26332f);--pri:#0f6e62;--pri2:#0b5a50;
+  --soft:light-dark(#e9f1ef,#1d2b27);--red:light-dark(#b3261e,#ff8a80);--redbg:light-dark(#fbe9e7,#3a1d1b);--ok:light-dark(#0f6e62,#6fd3c0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--pri);color:#fff;padding:22px max(5vw,16px) 56px}
+.hwrap{max-width:900px;margin:0 auto;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(26px,5vw,36px);line-height:1.1;font-weight:700}
+header p{margin:4px 0 0;opacity:.85;font-size:15px}
+.count{text-align:right}.count b{display:block;font-size:clamp(32px,7vw,46px);line-height:1}.count span{font-size:14px;opacity:.85}
+main{max-width:900px;margin:-36px auto 40px;padding:0 max(3vw,12px);display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{margin:0 0 12px;font-size:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input,textarea{font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;width:100%;background:var(--card);color:var(--ink)}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+.row>input{flex:1 1 200px;width:auto}
+textarea{min-height:120px;resize:vertical}
+button{font:inherit;font-size:15px;border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;background:var(--pri);color:#fff;white-space:nowrap}
+button:hover{background:var(--pri2)}button:disabled{opacity:.5;cursor:default}
+.ghost{background:var(--soft);color:var(--ink)}.ghost:hover{background:var(--line)}
+.tiny{min-height:34px;padding:4px 10px;font-size:14px}
+.danger{background:var(--redbg);color:var(--red)}.danger:hover{background:var(--redbg);filter:brightness(.95)}
+.hint{color:var(--muted);font-size:14px;margin:10px 0 0}
+.msg{margin-top:10px;font-size:15px;min-height:22px}.ok{color:var(--ok)}.err{color:var(--red)}
+details summary{cursor:pointer;font-weight:600;font-size:17px;min-height:30px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:12px}
+.tools input{max-width:300px}
+.exp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:8px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--muted);font-weight:600;font-size:13px}
+td.n{color:var(--muted);font-size:14px;width:3em}
+td.ph{font-variant-numeric:tabular-nums;letter-spacing:.02em;white-space:nowrap;font-weight:500}
+td.t{color:var(--muted);font-size:13px;white-space:nowrap}
+td.act{text-align:right;white-space:nowrap}
+td.act button{margin-left:4px}
+tr.edit input{padding:7px 9px;min-width:120px}
+.empty{text-align:center;color:var(--muted);padding:28px}
+.status{font-size:14px;color:var(--muted);margin-bottom:8px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#18211f;color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:5}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:600px){
+  td.t,th.t{display:none} td.act button{padding:4px 8px}
+  tr.edit td{display:block;border:0} tr.edit{display:block;border-bottom:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<header><div class="hwrap">
+  <div><h1>গ্রাহক নম্বর খাতা</h1><p>বাংলাদেশী মোবাইল নম্বর সংরক্ষণ, CSV ও কপি</p></div>
+  <div class="count"><b id="count">০</b><span>টি নম্বর</span></div>
+</div></header>
+
+<main>
+  <section class="card">
+    <h2>নতুন গ্রাহক যোগ করুন</h2>
+    <form id="addForm" class="row" autocomplete="off">
+      <input id="phone" placeholder="মোবাইল নম্বর, যেমন 01712345678" inputmode="tel" required>
+      <input id="name" placeholder="নাম (ঐচ্ছিক — না দিলেও চলবে)">
+      <button type="submit" id="saveBtn">সংরক্ষণ</button>
+    </form>
+    <div class="msg" id="addMsg"></div>
+    <p class="hint">শুধু বাংলাদেশী মোবাইল নম্বর (013–019 দিয়ে শুরু, ১১ অঙ্ক)। +880, 880 বা বাংলা অঙ্কে লিখলেও চলবে, সব নম্বর 01XXXXXXXXX আকারে সংরক্ষিত হবে। একই নম্বর দুবার যোগ হবে না।</p>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>একসাথে অনেক নম্বর যোগ করুন (পেস্ট বা CSV ফাইল)</summary>
+      <p class="hint">প্রতি লাইনে একজন: <b>নাম, নম্বর</b> অথবা শুধু <b>নম্বর</b>।</p>
+      <textarea id="bulk" placeholder="রহিম, 01711000000&#10;করিম 01822000000&#10;01933000000"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button id="bulkBtn" type="button">সবগুলো যোগ করুন</button>
+        <button id="fileBtn" type="button" class="ghost">CSV ফাইল থেকে আনুন</button>
+        <input type="file" id="file" accept=".csv,.txt" hidden>
+      </div>
+      <div class="msg" id="bulkMsg"></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <div class="tools">
+      <h2 style="margin:0">সব নম্বর</h2>
+      <input id="search" placeholder="নাম বা নম্বর খুঁজুন" type="search">
+    </div>
+    <div class="exp">
+      <button id="dlCsv" type="button">CSV ফাইল ডাউনলোড</button>
+      <button id="copyLines" type="button" class="ghost">সব নম্বর কপি (লাইন করে)</button>
+      <button id="copyComma" type="button" class="ghost">সব নম্বর কপি (কমা দিয়ে)</button>
+      <button id="copyCsv" type="button" class="ghost">CSV কপি (নাম সহ)</button>
+    </div>
+    <div class="status" id="status">লোড হচ্ছে…</div>
+    <div class="scroll"><table>
+      <thead><tr><th>#</th><th>নাম</th><th>মোবাইল নম্বর</th><th class="t">যোগের সময়</th><th></th></tr></thead>
+      <tbody id="list"></tbody>
+    </table></div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BD_ERROR = 'শুধু বাংলাদেশী মোবাইল নম্বর দিন (যেমন 01712345678)';
+let db = null, col = null, all = [], editing = null, confirmDel = null, canWrite = true;
+
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2000)}
+function msg(el,text,ok){el.className='msg '+(ok?'ok':'err');el.textContent=text}
+
+// বাংলাদেশী মোবাইল নম্বর → 01XXXXXXXXX, না হলে ''
+function cleanPhone(p){
+  let s=String(p||'').replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/\D/g,'');
+  if(s.startsWith('00880'))s=s.slice(2);
+  if(s.startsWith('880'))s=s.slice(2);
+  if(/^1\d{9}$/.test(s))s='0'+s;
+  return /^01[3-9]\d{8}$/.test(s)?s:'';
+}
+const now=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `${z(d.getDate())}/${z(d.getMonth()+1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`};
+
+function csvCell(v){const s=String(v??'');return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function parseCSV(text){
+  const rows=[];let row=[],cell='',q=false;text=text.replace(/^﻿/,'');
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'&&text[i+1]==='"'){cell+='"';i++}else if(c==='"')q=false;else cell+=c}
+    else if(c==='"')q=true;else if(c===','){row.push(cell);cell=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}
+    else cell+=c}
+  if(cell!==''||row.length){row.push(cell);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()!==''));
+}
+function parseLine(line){
+  const parts=line.split(/[,\t;]/).map(s=>s.trim()).filter(Boolean);
+  if(parts.length>=2){const pi=parts.findIndex(x=>/^[+\d০-৯][\d০-৯\s\-()]{5,}$/.test(x));
+    if(pi>=0)return{phone:parts[pi],name:parts.filter((_,i)=>i!==pi).join(' ')}}
+  const m=line.match(/(\+?[\d০-৯][\d০-৯\s\-()]{5,}[\d০-৯])/);
+  if(!m)return{name:line,phone:''};
+  return{phone:m[1],name:line.replace(m[1],'').replace(/[,\-:;|]+/g,' ').trim()};
+}
+const toCSV=()=>'﻿'+[['Name','Phone','Added'],...[...all].reverse().map(c=>[c.name,c.phone,c.added])].map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
+const numbers=()=>[...all].reverse().map(c=>c.phone);
+
+// ---------- ডেটাবেস ----------
+async function addOne(name,phone){
+  const raw=phone;phone=cleanPhone(phone);name=String(name||'').trim().slice(0,100);
+  if(!phone)return{ok:false,error:BD_ERROR,raw};
+  const ex=all.find(c=>c.phone===phone);
+  if(ex)return{ok:false,error:'এই নম্বর আগেই আছে'+(ex.name?` (${ex.name})`:''),raw};
+  const ref=col.doc(phone);
+  const snap=await ref.get();
+  if(snap.exists)return{ok:false,error:'এই নম্বর আগেই আছে',raw};
+  await ref.set({name,phone,added:now(),ts:Date.now()});
+  return{ok:true,phone,name};
+}
+function dbErr(e){
+  if(e&&e.code==='invalid_argument'){canWrite=false;return 'আপনার এই খাতায় লেখার অনুমতি নেই'}
+  if(e&&e.code==='quota_exceeded')return 'খাতার জায়গা শেষ — কিছু নম্বর মুছুন';
+  return 'সংরক্ষণ হয়নি, আবার চেষ্টা করুন';
+}
+
+// ---------- তালিকা ----------
+function render(){
+  const q=$('search').value.trim().toLowerCase();
+  $('count').textContent=bn(all.length);
+  const rows=all.map((c,i)=>({...c,n:all.length-i})).filter(c=>!q||c.name.toLowerCase().includes(q)||c.phone.includes(cleanPhone(q)||q.replace(/\D/g,'')||q));
+  $('list').innerHTML=rows.length?rows.map(c=>c.phone===editing?`
+    <tr class="edit" data-id="${esc(c.phone)}"><td class="n">${bn(c.n)}</td>
+      <td><input id="eName" value="${esc(c.name)}" placeholder="নাম"></td>
+      <td><input id="ePhone" value="${esc(c.phone)}" inputmode="tel"></td><td class="t"></td>
+      <td class="act"><button class="tiny" data-a="esave">সেভ</button><button class="tiny ghost" data-a="ecancel">বাতিল</button></td></tr>`:`
+    <tr data-id="${esc(c.phone)}"><td class="n">${bn(c.n)}</td>
+      <td>${esc(c.name)||'<span style="color:var(--muted)">—</span>'}</td>
+      <td class="ph">${esc(c.phone)}</td><td class="t">${esc(c.added)}</td>
+      <td class="act">${confirmDel===c.phone
+        ?`<button class="tiny danger" data-a="delyes">নিশ্চিত মুছুন</button><button class="tiny ghost" data-a="delno">না</button>`
+        :`<button class="tiny ghost" data-a="copy">কপি</button><button class="tiny ghost" data-a="edit">এডিট</button><button class="tiny danger" data-a="del">মুছুন</button>`}</td></tr>`).join('')
+    :`<tr><td colspan="5" class="empty">${q?'কিছু পাওয়া যায়নি':'এখনো কোনো নম্বর নেই — উপরে যোগ করুন'}</td></tr>`;
+}
+
+async function copy(text){
+  try{await navigator.clipboard.writeText(text);return true}
+  catch{const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove();return ok}
+}
+async function copyAll(text){
+  if(!all.length)return toast('কোনো নম্বর নেই');
+  toast(await copy(text)?`${bn(all.length)} টি কপি হয়েছে`:'কপি হয়নি, আবার চেষ্টা করুন');
+}
+
+// ---------- ইভেন্ট ----------
+$('addForm').addEventListener('submit',async e=>{
+  e.preventDefault();if(!col)return msg($('addMsg'),'খাতা এখনো লোড হয়নি',false);
+  $('saveBtn').disabled=true;
+  try{
+    const r=await addOne($('name').value,$('phone').value);
+    if(r.ok){msg($('addMsg'),`✔ সংরক্ষিত: ${r.name?r.name+' — ':''}${r.phone}`,true);$('name').value='';$('phone').value='';$('phone').focus()}
+    else{msg($('addMsg'),'✖ '+r.error,false);$('phone').focus()}
+  }catch(err){msg($('addMsg'),'✖ '+dbErr(err),false)}
+  $('saveBtn').disabled=false;
+});
+
+async function bulkAdd(text){
+  if(!text.trim()||!col)return;
+  const rows=parseCSV(text),head=(rows[0]||[]).map(h=>h.toLowerCase().trim());
+  const pc=head.findIndex(h=>/phone|number|mobile|নম্বর|নাম্বার|ফোন|মোবাইল/.test(h));
+  const nc=head.findIndex(h=>/name|নাম/.test(h)&&!/number|নাম্বার/.test(h));
+  const items=pc>=0?rows.slice(1).map(r=>({phone:r[pc],name:nc>=0?r[nc]:''}))
+    :text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(parseLine);
+  $('bulkBtn').disabled=true;let added=0;const skipped=[];
+  for(let i=0;i<items.length;i++){
+    msg($('bulkMsg'),`যোগ হচ্ছে… ${bn(i+1)}/${bn(items.length)}`,true);
+    try{const r=await addOne(items[i].name,items[i].phone);
+      if(r.ok){added++;all.unshift({name:r.name,phone:r.phone,added:'',ts:Date.now()})}
+      else skipped.push(`${items[i].name||''} ${items[i].phone||''}`.trim()+` (${r.error})`)}
+    catch(err){skipped.push(`${items[i].phone||''} (${dbErr(err)})`);if(!canWrite)break}
+  }
+  let t=`✔ ${bn(added)} টি নতুন নম্বর যোগ হয়েছে।`;
+  if(skipped.length)t+=` ${bn(skipped.length)} টি বাদ: `+skipped.slice(0,5).join('; ')+(skipped.length>5?' …':'');
+  msg($('bulkMsg'),t,added>0);if(added)$('bulk').value='';
+  $('bulkBtn').disabled=false;
+}
+$('bulkBtn').addEventListener('click',()=>bulkAdd($('bulk').value));
+$('fileBtn').addEventListener('click',()=>$('file').click());
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(f)await bulkAdd(await f.text());e.target.value=''});
+
+$('copyLines').addEventListener('click',()=>copyAll(numbers().join('\n')));
+$('copyComma').addEventListener('click',()=>copyAll(numbers().join(', ')));
+$('copyCsv').addEventListener('click',()=>copyAll(toCSV().replace(/^﻿/,'')));
+$('dlCsv').addEventListener('click',async()=>{
+  if(!all.length)return toast('কোনো নম্বর নেই');
+  const d=new Date(),name=`customers-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.csv`;
+  try{const dl=await window.claude.use('downloads');
+    if(!dl){await copyAll(toCSV().replace(/^﻿/,''));return toast('ডাউনলোড এখানে চলে না — CSV কপি করা হয়েছে')}
+    await dl.save({filename:name,data:toCSV()});toast('CSV ফাইল সেভ হয়েছে')}
+  catch(e){toast(e&&e.code==='declined'?'ডাউনলোড বাতিল করা হয়েছে':'ডাউনলোড হয়নি — "CSV কপি" ব্যবহার করুন')}
+});
+$('search').addEventListener('input',render);
+
+$('list').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const id=b.closest('tr').dataset.id,c=all.find(x=>x.phone===id);if(!c)return;
+  const a=b.dataset.a;
+  if(a==='copy'){toast(await copy(c.phone)?'কপি: '+c.phone:'কপি হয়নি')}
+  if(a==='del'){confirmDel=id;render()}
+  if(a==='delno'){confirmDel=null;render()}
+  if(a==='delyes'){confirmDel=null;try{await col.doc(id).delete();toast('মুছে ফেলা হয়েছে')}catch(err){toast(dbErr(err))}}
+  if(a==='edit'){editing=id;confirmDel=null;render();$('eName').focus()}
+  if(a==='ecancel'){editing=null;render()}
+  if(a==='esave'){
+    const name=$('eName').value.trim().slice(0,100),phone=cleanPhone($('ePhone').value);
+    if(!phone)return toast(BD_ERROR);
+    try{
+      if(phone!==id){
+        if(all.some(x=>x.phone===phone)||(await col.doc(phone).get()).exists)return toast('এই নম্বর আগেই আছে');
+        await col.doc(phone).set({name,phone,added:c.added,ts:c.ts});await col.doc(id).delete();
+      }else await col.doc(id).update({name});
+      editing=null;toast('আপডেট হয়েছে');render();
+    }catch(err){toast(dbErr(err))}
+  }
+});
+$('list').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('tr.edit'))e.target.closest('tr').querySelector('[data-a=esave]').click();if(e.key==='Escape'&&editing){editing=null;render()}});
+
+// ---------- শুরু ----------
+render();
+(async()=>{
+  const timer=setTimeout(()=>{$('status').textContent='খাতার সাথে সংযোগ হচ্ছে না — ইন্টারনেট দেখুন'},10000);
+  db=await window.claude?.use?.('db');
+  if(!db){clearTimeout(timer);$('status').textContent='খাতা খুলতে Claude-এ সাইন ইন করে এই লিংকটি খুলুন';$('saveBtn').disabled=true;return}
+  col=db.collection('customers');
+  col.orderBy('ts','desc').onSnapshot(snap=>{
+    all=snap.docs.map(d=>{const x=d.data()||{};return{name:String(x.name||''),phone:String(x.phone||d.id),added:String(x.added||''),ts:Number(x.ts)||0}});
+    if(!snap.metadata.fromCache){clearTimeout(timer);$('status').textContent=''}
+    if(editing&&!all.some(c=>c.phone===editing))editing=null;
+    if(!editing)render();else $('count').textContent=bn(all.length);
+  },err=>{clearTimeout(timer);$('status').textContent='খাতা লোড হয়নি, পেজটি আবার খুলুন'});
+})();
+$('phone').focus();
+}
+</script>
+</body>
+</html>

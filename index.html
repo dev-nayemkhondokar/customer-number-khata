@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>গ্রাহক নম্বর খাতা</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#18211f;--muted:#5f6d69;--line:#dfe6e3;--pri:#0f6e62;--pri2:#0b5a50;--soft:#e9f1ef;--red:#b3261e;--redbg:#fbe9e7}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif}
+header{background:var(--pri);color:#fff;padding:22px max(5vw,16px) 56px}
+.hwrap{max-width:900px;margin:0 auto;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(26px,5vw,36px);line-height:1.1}
+header p{margin:4px 0 0;opacity:.85;font-size:15px}
+.count{text-align:right}.count b{display:block;font-size:clamp(32px,7vw,46px);line-height:1}.count span{font-size:14px;opacity:.85}
+main{max-width:900px;margin:-36px auto 40px;padding:0 max(3vw,12px);display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{margin:0 0 12px;font-size:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input,textarea{font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;width:100%;background:#fff;color:var(--ink)}
+input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+.row>input{flex:1 1 200px;width:auto}
+textarea{min-height:120px;resize:vertical}
+button{font:inherit;font-size:15px;border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;background:var(--pri);color:#fff;white-space:nowrap}
+button:hover{background:var(--pri2)}button:disabled{opacity:.5;cursor:default}
+.ghost{background:var(--soft);color:var(--ink)}.ghost:hover{background:var(--line)}
+.tiny{min-height:34px;padding:4px 10px;font-size:14px}
+.danger{background:var(--redbg);color:var(--red)}.danger:hover{background:#f6d5d1}
+.hint{color:var(--muted);font-size:14px;margin:10px 0 0}
+.msg{margin-top:10px;font-size:15px;min-height:22px}.ok{color:var(--pri)}.err{color:var(--red)}
+details summary{cursor:pointer;font-weight:600;font-size:17px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:12px}
+.tools input{max-width:300px}
+.exp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:8px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--muted);font-weight:600;font-size:13px}
+td.n{color:var(--muted);font-size:14px;width:3em}
+td.ph{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
+td.t{color:var(--muted);font-size:13px;white-space:nowrap}
+td.act{text-align:right;white-space:nowrap}td.act button{margin-left:4px}
+tr.edit input{padding:7px 9px;min-width:120px}
+.empty{text-align:center;color:var(--muted);padding:28px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#18211f;color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.show{opacity:1}
+#lock{max-width:420px;margin:-36px auto 0;padding:0 12px}
+.hide{display:none!important}
+@media(max-width:600px){td.t,th.t{display:none}td.act button{padding:4px 8px}tr.edit td{display:block;border:0}tr.edit{display:block;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header><div class="hwrap">
+  <div><h1>গ্রাহক নম্বর খাতা</h1><p>বাংলাদেশী মোবাইল নম্বর সংরক্ষণ, CSV ও কপি</p></div>
+  <div class="count"><b id="count">০</b><span>টি নম্বর</span></div>
+</div></header>
+
+<div id="setup" class="hide" style="max-width:520px;margin:-36px auto 0;padding:0 12px"><section class="card">
+  <h2>প্রথমবারের সেটআপ</h2>
+  <p class="hint" style="margin-top:0">Google Apps Script থেকে পাওয়া <b>Web app URL</b> এখানে পেস্ট করুন (https://script.google.com/macros/s/…/exec)।</p>
+  <form id="setupForm" class="row"><input id="apiUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" required><button id="setupBtn">সংযুক্ত করুন</button></form>
+  <div class="msg" id="setupMsg"></div>
+</section></div>
+
+<div id="lock" class="hide"><section class="card">
+  <h2>PIN দিন</h2>
+  <form id="pinForm" class="row"><input id="pin" type="password" inputmode="numeric" placeholder="আপনার PIN" required><button id="pinBtn">খুলুন</button></form>
+  <div class="msg" id="pinMsg"></div>
+</section></div>
+
+<main id="app" class="hide">
+  <section class="card">
+    <h2>নতুন গ্রাহক যোগ করুন</h2>
+    <form id="addForm" class="row" autocomplete="off">
+      <input id="phone" placeholder="মোবাইল নম্বর, যেমন 01712345678" inputmode="tel" required>
+      <input id="name" placeholder="নাম (ঐচ্ছিক — না দিলেও চলবে)">
+      <button type="submit" id="saveBtn">সংরক্ষণ</button>
+    </form>
+    <div class="msg" id="addMsg"></div>
+    <p class="hint">শুধু বাংলাদেশী মোবাইল নম্বর (013–019 দিয়ে শুরু, ১১ অঙ্ক)। +880, 880 বা বাংলা অঙ্কে লিখলেও চলবে। একই নম্বর দুবার যোগ হবে না।</p>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>একসাথে অনেক নম্বর যোগ করুন (পেস্ট বা CSV ফাইল)</summary>
+      <p class="hint">প্রতি লাইনে একজন: <b>নাম, নম্বর</b> অথবা শুধু <b>নম্বর</b>।</p>
+      <textarea id="bulk" placeholder="রহিম, 01711000000&#10;করিম 01822000000&#10;01933000000"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button id="bulkBtn" type="button">সবগুলো যোগ করুন</button>
+        <button id="fileBtn" type="button" class="ghost">CSV ফাইল থেকে আনুন</button>
+        <input type="file" id="file" accept=".csv,.txt" hidden>
+      </div>
+      <div class="msg" id="bulkMsg"></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <div class="tools"><h2 style="margin:0">সব নম্বর</h2><input id="search" type="search" placeholder="নাম বা নম্বর খুঁজুন"></div>
+    <div class="exp">
+      <button id="dlCsv" type="button">CSV ফাইল ডাউনলোড</button>
+      <button id="copyLines" type="button" class="ghost">সব নম্বর কপি (লাইন করে)</button>
+      <button id="copyComma" type="button" class="ghost">সব নম্বর কপি (কমা দিয়ে)</button>
+      <button id="copyCsv" type="button" class="ghost">CSV কপি (নাম সহ)</button>
+    </div>
+    <table><thead><tr><th>#</th><th>নাম</th><th>মোবাইল নম্বর</th><th class="t">যোগের সময়</th><th></th></tr></thead><tbody id="list"></tbody></table>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const bn=n=>String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let PIN='',all=[],editing=null,confirmDel=null;
+
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2200)}
+function msg(el,t,ok){el.className='msg '+(ok?'ok':'err');el.textContent=t}
+// google.script.run কে Promise-এ রূপান্তর
+// Google Apps Script-এর সাথে যোগাযোগ (Content-Type না দেওয়ায় CORS preflight লাগে না)
+let API=(window.KHATA_SCRIPT_URL||'').trim();
+try{if(!API)API=localStorage.getItem('khata_api')||''}catch(_){}
+async function call(fn,...args){
+  let r;
+  try{r=await fetch(API,{method:'POST',body:JSON.stringify({action:fn,args})})}
+  catch(e){throw new Error('ইন্টারনেট সংযোগ বা Script URL দেখুন')}
+  let j;try{j=await r.json()}catch(e){throw new Error('Script থেকে সঠিক উত্তর আসেনি — URL ও Deploy সেটিং দেখুন')}
+  if(!j.ok)throw new Error(j.error||'সমস্যা হয়েছে');
+  return j.data;
+}
+function setList(l){all=(l||[]).slice().reverse();render()}
+
+function cleanPhone(p){let s=String(p||'').replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/\D/g,'');
+  if(s.startsWith('00880'))s=s.slice(2);if(s.startsWith('880'))s=s.slice(2);if(/^1\d{9}$/.test(s))s='0'+s;return /^01[3-9]\d{8}$/.test(s)?s:''}
+function csvCell(v){const s=String(v==null?'':v);return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function parseCSV(text){const rows=[];let row=[],cell='',q=false;text=text.replace(/^﻿/,'');
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'&&text[i+1]==='"'){cell+='"';i++}else if(c==='"')q=false;else cell+=c}
+    else if(c==='"')q=true;else if(c===','){row.push(cell);cell=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}else cell+=c}
+  if(cell!==''||row.length){row.push(cell);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()!==''))}
+function parseLine(line){const parts=line.split(/[,\t;]/).map(s=>s.trim()).filter(Boolean);
+  if(parts.length>=2){const pi=parts.findIndex(x=>/^[+\d০-৯][\d০-৯\s\-()]{5,}$/.test(x));if(pi>=0)return{phone:parts[pi],name:parts.filter((_,i)=>i!==pi).join(' ')}}
+  const m=line.match(/(\+?[\d০-৯][\d০-৯\s\-()]{5,}[\d০-৯])/);if(!m)return{name:line,phone:''};
+  return{phone:m[1],name:line.replace(m[1],'').replace(/[,\-:;|]+/g,' ').trim()}}
+const toCSV=()=>[['Name','Phone','Added'],...[...all].reverse().map(c=>[c.name,c.phone,c.added])].map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
+const numbers=()=>[...all].reverse().map(c=>c.phone);
+
+function render(){
+  const q=$('search').value.trim().toLowerCase(),qd=q.replace(/\D/g,'');
+  $('count').textContent=bn(all.length);
+  const rows=all.map((c,i)=>Object.assign({},c,{n:all.length-i})).filter(c=>!q||c.name.toLowerCase().includes(q)||(qd&&c.phone.includes(qd)));
+  $('list').innerHTML=rows.length?rows.map(c=>c.phone===editing?`
+    <tr class="edit" data-id="${esc(c.phone)}"><td class="n">${bn(c.n)}</td>
+    <td><input id="eName" value="${esc(c.name)}" placeholder="নাম"></td><td><input id="ePhone" value="${esc(c.phone)}" inputmode="tel"></td><td class="t"></td>
+    <td class="act"><button class="tiny" data-a="esave">সেভ</button><button class="tiny ghost" data-a="ecancel">বাতিল</button></td></tr>`:`
+    <tr data-id="${esc(c.phone)}"><td class="n">${bn(c.n)}</td><td>${esc(c.name)||'<span style="color:var(--muted)">—</span>'}</td>
+    <td class="ph">${esc(c.phone)}</td><td class="t">${esc(c.added)}</td>
+    <td class="act">${confirmDel===c.phone?`<button class="tiny danger" data-a="delyes">নিশ্চিত মুছুন</button><button class="tiny ghost" data-a="delno">না</button>`
+      :`<button class="tiny ghost" data-a="copy">কপি</button><button class="tiny ghost" data-a="edit">এডিট</button><button class="tiny danger" data-a="del">মুছুন</button>`}</td></tr>`).join('')
+    :`<tr><td colspan="5" class="empty">${q?'কিছু পাওয়া যায়নি':'এখনো কোনো নম্বর নেই — উপরে যোগ করুন'}</td></tr>`;
+}
+
+async function copy(text){try{await navigator.clipboard.writeText(text);return true}catch(e){
+  const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}t.remove();return ok}}
+async function copyAll(text){if(!all.length)return toast('কোনো নম্বর নেই');toast(await copy(text)?`${bn(all.length)} টি কপি হয়েছে`:'কপি হয়নি')}
+
+// ---------- PIN ----------
+async function unlock(pin,silent){
+  $('pinBtn').disabled=true;
+  try{const l=await call('login',pin);PIN=pin;try{localStorage.setItem('khata_pin',pin)}catch(_){}
+    $('lock').classList.add('hide');$('app').classList.remove('hide');setList(l);$('phone').focus()}
+  catch(e){msg($('pinMsg'),silent?'':'✖ '+e.message,false);if(/PIN/.test(e.message))try{localStorage.removeItem('khata_pin')}catch(_){}}
+  $('pinBtn').disabled=false;
+}
+$('setupForm').addEventListener('submit',async e=>{
+  e.preventDefault();const u=$('apiUrl').value.trim();
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u))return msg($('setupMsg'),'✖ URL ঠিক নেই — শেষে /exec থাকতে হবে',false);
+  $('setupBtn').disabled=true;
+  try{const r=await fetch(u+'?action=ping');const j=await r.json();if(!j.ok)throw 0;
+    API=u;try{localStorage.setItem('khata_api',u)}catch(_){}
+    $('setup').classList.add('hide');$('lock').classList.remove('hide');$('pin').focus()}
+  catch(_){msg($('setupMsg'),'✖ সংযোগ হয়নি — Deploy-এ "Who has access: Anyone" দেওয়া আছে কিনা দেখুন',false)}
+  $('setupBtn').disabled=false;
+});
+$('pinForm').addEventListener('submit',e=>{e.preventDefault();unlock($('pin').value.trim())});
+
+// ---------- যোগ ----------
+$('addForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const name=$('name').value,raw=$('phone').value,phone=cleanPhone(raw);
+  if(!phone)return msg($('addMsg'),'✖ শুধু বাংলাদেশী মোবাইল নম্বর দিন (যেমন 01712345678)',false);
+  const ex=all.find(c=>c.phone===phone);
+  if(ex)return msg($('addMsg'),'✖ এই নম্বর আগেই আছে'+(ex.name?` (${ex.name})`:''),false);
+  $('saveBtn').disabled=true;
+  try{const r=await call('addMany',PIN,[{name,phone}]);setList(r.list);
+    if(r.added){msg($('addMsg'),`✔ সংরক্ষিত: ${name.trim()?name.trim()+' — ':''}${phone}`,true);$('name').value='';$('phone').value='';$('phone').focus()}
+    else msg($('addMsg'),'✖ '+(r.skipped[0]||'যোগ হয়নি'),false)}
+  catch(err){msg($('addMsg'),'✖ '+err.message,false)}
+  $('saveBtn').disabled=false;
+});
+
+async function bulkAdd(text){
+  if(!text.trim())return;
+  const rows=parseCSV(text),head=(rows[0]||[]).map(h=>h.toLowerCase().trim());
+  const pc=head.findIndex(h=>/phone|number|mobile|নম্বর|নাম্বার|ফোন|মোবাইল/.test(h));
+  const nc=head.findIndex(h=>/name|নাম/.test(h)&&!/number|নাম্বার/.test(h));
+  const items=pc>=0?rows.slice(1).map(r=>({phone:r[pc],name:nc>=0?r[nc]:''})):text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(parseLine);
+  $('bulkBtn').disabled=true;msg($('bulkMsg'),`যোগ হচ্ছে… (${bn(items.length)} লাইন)`,true);
+  try{const r=await call('addMany',PIN,items);setList(r.list);
+    let t=`✔ ${bn(r.added)} টি নতুন নম্বর যোগ হয়েছে।`;
+    if(r.skipped.length)t+=` ${bn(r.skipped.length)} টি বাদ: `+r.skipped.slice(0,5).join('; ')+(r.skipped.length>5?' …':'');
+    msg($('bulkMsg'),t,r.added>0);if(r.added)$('bulk').value=''}
+  catch(err){msg($('bulkMsg'),'✖ '+err.message,false)}
+  $('bulkBtn').disabled=false;
+}
+$('bulkBtn').addEventListener('click',()=>bulkAdd($('bulk').value));
+$('fileBtn').addEventListener('click',()=>$('file').click());
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(f)await bulkAdd(await f.text());e.target.value=''});
+
+// ---------- এক্সপোর্ট ----------
+$('copyLines').addEventListener('click',()=>copyAll(numbers().join('\n')));
+$('copyComma').addEventListener('click',()=>copyAll(numbers().join(', ')));
+$('copyCsv').addEventListener('click',()=>copyAll(toCSV()));
+$('dlCsv').addEventListener('click',()=>{
+  if(!all.length)return toast('কোনো নম্বর নেই');
+  const d=new Date(),z=n=>String(n).padStart(2,'0');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['﻿'+toCSV()],{type:'text/csv;charset=utf-8'}));
+  a.download=`customers-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.csv`;
+  document.body.appendChild(a);a.click();a.remove();
+  toast('CSV ডাউনলোড শুরু হয়েছে');
+});
+$('search').addEventListener('input',render);
+
+// ---------- এডিট / মুছুন ----------
+$('list').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const id=b.closest('tr').dataset.id,a=b.dataset.a;
+  try{
+    if(a==='copy')toast(await copy(id)?'কপি: '+id:'কপি হয়নি');
+    if(a==='del'){confirmDel=id;render()}
+    if(a==='delno'){confirmDel=null;render()}
+    if(a==='delyes'){confirmDel=null;b.disabled=true;setList(await call('removeOne',PIN,id));toast('মুছে ফেলা হয়েছে')}
+    if(a==='edit'){editing=id;confirmDel=null;render();$('eName').focus()}
+    if(a==='ecancel'){editing=null;render()}
+    if(a==='esave'){b.disabled=true;const l=await call('updateOne',PIN,id,$('eName').value,$('ePhone').value);editing=null;setList(l);toast('আপডেট হয়েছে')}
+  }catch(err){b.disabled=false;toast(err.message)}
+});
+$('list').addEventListener('keydown',e=>{const tr=e.target.closest('tr.edit');if(!tr)return;
+  if(e.key==='Enter')tr.querySelector('[data-a=esave]').click();if(e.key==='Escape'){editing=null;render()}});
+
+// সেভ করা PIN থাকলে সরাসরি খুলবে
+let saved='';try{saved=localStorage.getItem('khata_pin')||''}catch(_){}
+if(!API){$('setup').classList.remove('hide');$('apiUrl').focus()}
+else{$('lock').classList.remove('hide');if(saved)unlock(saved,true);else $('pin').focus()}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>গ্রাহক নম্বর খাতা</title>
+<style>
+  :root { --bg:#f4f6f9; --card:#fff; --ink:#1d2430; --muted:#6b7585; --line:#e3e7ee; --pri:#0f766e; --pri2:#115e59; --red:#c0392b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Noto Sans Bengali","Hind Siliguri","Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--pri); color:#fff; padding:16px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:20px; }
+  .count { background:rgba(255,255,255,.18); padding:6px 12px; border-radius:20px; font-size:14px; }
+  main { max-width:960px; margin:0 auto; padding:16px; display:grid; gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .card h2 { margin:0 0 12px; font-size:16px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  input, textarea { font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:8px; width:100%; background:#fff; }
+  input:focus, textarea:focus { outline:2px solid var(--pri); border-color:transparent; }
+  .row > input { flex:1 1 200px; width:auto; }
+  textarea { min-height:110px; resize:vertical; }
+  button, .btn { font:inherit; border:0; border-radius:8px; padding:10px 16px; cursor:pointer; background:var(--pri); color:#fff; text-decoration:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+  button:hover, .btn:hover { background:var(--pri2); }
+  .ghost { background:#eef2f6; color:var(--ink); } .ghost:hover { background:#e2e8ef; }
+  .tiny { padding:5px 10px; font-size:13px; }
+  .danger { background:#fdecea; color:var(--red); } .danger:hover { background:#f9d6d2; }
+  .hint { color:var(--muted); font-size:13px; margin:8px 0 0; }
+  .msg { margin-top:10px; font-size:14px; min-height:20px; }
+  .ok { color:var(--pri); } .err { color:var(--red); }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; font-size:13px; }
+  td.ph { font-variant-numeric:tabular-nums; font-family:Consolas,monospace; }
+  td.act { text-align:right; white-space:nowrap; }
+  .empty { text-align:center; color:var(--muted); padding:24px; }
+  .tools { display:flex; gap:10px; flex-wrap:wrap; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .tools input { max-width:280px; }
+  .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#1d2430; color:#fff; padding:10px 18px; border-radius:8px; opacity:0; transition:.25s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  details summary { cursor:pointer; font-weight:600; }
+  @media (max-width:600px){ th:nth-child(4), td:nth-child(4){ display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>📒 গ্রাহক নম্বর খাতা</h1>
+  <span class="count" id="count">মোট: ০</span>
+</header>
+
+<main>
+  <!-- একটি একটি করে যোগ -->
+  <section class="card">
+    <h2>➕ নতুন গ্রাহক যোগ করুন</h2>
+    <form id="addForm" class="row" autocomplete="off">
+      <input id="phone" placeholder="🇧🇩 মোবাইল নম্বর, যেমন 01712345678 *" inputmode="tel" required>
+      <input id="name" placeholder="নাম (ঐচ্ছিক — না দিলেও চলবে)">
+      <button type="submit">সংরক্ষণ</button>
+    </form>
+    <p class="hint">শুধু বাংলাদেশী মোবাইল নম্বর (013–019 দিয়ে শুরু, ১১ অঙ্ক) গ্রহণ করা হয়। +880 বা 880 দিয়ে লিখলেও চলবে, সব নম্বর 01XXXXXXXXX আকারে সংরক্ষিত হবে।</p>
+    <div class="msg" id="addMsg"></div>
+  </section>
+
+  <!-- একসাথে অনেকগুলো -->
+  <section class="card">
+    <details>
+      <summary>📋 একসাথে অনেক নম্বর যোগ করুন (পেস্ট বা CSV ফাইল)</summary>
+      <p class="hint">প্রতি লাইনে একজন: <b>নাম, নম্বর</b> অথবা শুধু <b>নম্বর</b>। শুধু বাংলাদেশী মোবাইল নম্বর যোগ হবে, বাকিগুলো বাদ পড়বে। একই নম্বর দুবার যোগ হবে না।</p>
+      <textarea id="bulk" placeholder="রহিম, 01711000000&#10;করিম 01822000000&#10;01933000000"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button id="bulkBtn">সবগুলো যোগ করুন</button>
+        <label class="btn ghost">📂 CSV ফাইল থেকে আনুন<input type="file" id="file" accept=".csv,.txt" hidden></label>
+      </div>
+      <div class="msg" id="bulkMsg"></div>
+    </details>
+  </section>
+
+  <!-- তালিকা ও এক্সপোর্ট -->
+  <section class="card">
+    <div class="tools">
+      <h2 style="margin:0">📞 সব নম্বর</h2>
+      <input id="search" placeholder="🔍 নাম বা নম্বর খুঁজুন">
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <a class="btn" href="/export.csv">⬇️ CSV ডাউনলোড</a>
+      <button class="ghost" id="copyLines">📋 সব নম্বর কপি (লাইন করে)</button>
+      <button class="ghost" id="copyComma">📋 সব নম্বর কপি (কমা দিয়ে)</button>
+      <a class="btn ghost" href="/numbers.txt">⬇️ শুধু নম্বর (.txt)</a>
+    </div>
+    <table>
+      <thead><tr><th>#</th><th>নাম</th><th>ফোন নম্বর</th><th>যোগের সময়</th><th></th></tr></thead>
+      <tbody id="list"></tbody>
+    </table>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let all = [];
+
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 1800); }
+function msg(el, text, ok) { el.className = 'msg ' + (ok ? 'ok' : 'err'); el.textContent = text; }
+
+async function api(url, opts = {}) {
+  const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  return r.json();
+}
+async function refresh() { all = await api('/api/contacts'); render(); }
+
+function render() {
+  const q = $('search').value.trim().toLowerCase();
+  const rows = all.map((c, i) => ({ ...c, n: i + 1 })).reverse()
+    .filter(c => !q || c.name.toLowerCase().includes(q) || c.phone.includes(q));
+  $('count').textContent = 'মোট: ' + bn(all.length);
+  $('list').innerHTML = rows.length ? rows.map(c => `
+    <tr data-id="${c.id}">
+      <td>${bn(c.n)}</td><td>${esc(c.name) || '<span style="color:#aaa">—</span>'}</td>
+      <td class="ph">${esc(c.phone)}</td><td style="color:#6b7585;font-size:13px">${esc(c.added)}</td>
+      <td class="act">
+        <button class="tiny ghost" data-a="copy">কপি</button>
+        <button class="tiny ghost" data-a="edit">এডিট</button>
+        <button class="tiny danger" data-a="del">মুছুন</button>
+      </td>
+    </tr>`).join('') : `<tr><td colspan="5" class="empty">${q ? 'কিছু পাওয়া যায়নি' : 'এখনো কোনো নম্বর নেই — উপরে যোগ করুন'}</td></tr>`;
+}
+
+// কপি — http (মোবাইল/LAN) এও কাজ করার জন্য বিকল্প পদ্ধতি সহ
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch {
+    const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok;
+  }
+}
+
+$('addForm').onsubmit = async e => {
+  e.preventDefault();
+  const r = await api('/api/contacts', { method: 'POST', body: JSON.stringify({ name: $('name').value, phone: $('phone').value }) });
+  if (r.ok) {
+    msg($('addMsg'), `✔ সংরক্ষিত: ${r.contact.name ? r.contact.name + ' — ' : ''}${r.contact.phone}`, true);
+    $('name').value = ''; $('phone').value = ''; $('phone').focus();
+    refresh();
+  } else { msg($('addMsg'), '✖ ' + r.error, false); $('phone').focus(); }
+};
+
+async function bulkAdd(text) {
+  if (!text.trim()) return;
+  const r = await api('/api/bulk', { method: 'POST', body: JSON.stringify({ text }) });
+  let t = `✔ ${bn(r.added)} টি নতুন নম্বর যোগ হয়েছে।`;
+  if (r.skipped.length) t += ` ${bn(r.skipped.length)} টি বাদ: ` + r.skipped.slice(0, 5).map(s => `${s.line} (${s.error})`).join('; ') + (r.skipped.length > 5 ? ' …' : '');
+  msg($('bulkMsg'), t, r.added > 0);
+  if (r.added) $('bulk').value = '';
+  refresh();
+}
+$('bulkBtn').onclick = () => bulkAdd($('bulk').value);
+$('file').onchange = async e => { const f = e.target.files[0]; if (f) await bulkAdd(await f.text()); e.target.value = ''; };
+
+$('copyLines').onclick = async () => { if (!all.length) return toast('কোনো নম্বর নেই'); await copy(all.map(c => c.phone).join('\n')); toast(`${bn(all.length)} টি নম্বর কপি হয়েছে`); };
+$('copyComma').onclick = async () => { if (!all.length) return toast('কোনো নম্বর নেই'); await copy(all.map(c => c.phone).join(', ')); toast(`${bn(all.length)} টি নম্বর কপি হয়েছে`); };
+$('search').oninput = render;
+
+$('list').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = b.closest('tr').dataset.id, c = all.find(x => x.id === id);
+  if (b.dataset.a === 'copy') { await copy(c.phone); toast('কপি: ' + c.phone); }
+  if (b.dataset.a === 'del' && confirm(`${c.name || ''} ${c.phone} মুছে ফেলবেন?`)) {
+    await api('/api/contacts/' + id, { method: 'DELETE' }); refresh(); toast('মুছে ফেলা হয়েছে');
+  }
+  if (b.dataset.a === 'edit') {
+    const name = prompt('নাম:', c.name); if (name === null) return;
+    const phone = prompt('ফোন নম্বর:', c.phone); if (phone === null) return;
+    const r = await api('/api/contacts/' + id, { method: 'PUT', body: JSON.stringify({ name, phone }) });
+    r.ok ? (toast('আপডেট হয়েছে'), refresh()) : alert(r.error);
+  }
+};
+
+refresh();
+$('phone').focus();
+</script>
+</body>
+</html>
